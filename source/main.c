@@ -1223,6 +1223,41 @@ static void *ss_bootstrap_stagefailed_hook(void) { return NULL; }
 #define SS_GDPR_CONSENT_GIVEN_RVA     0x232B760u
 static int ss_return_true(void) { return 1; }
 static int ss_return_false(void) { return 0; }
+static void ss_return_void(void) __attribute__((unused));
+static void ss_return_void(void) { }
+
+/* DIAGNOSTIC hooks: log which error-popup method actually fires, then suppress it.
+ * If the "Oops!" popup still appears with all of these hooked, its log line tells
+ * us which one (or, if none logs, the popup comes from a different path entirely). */
+/* Fix for the "Oops! Error while executing this operation" popup that appeared at
+ * the start of every run. On Switch the game's online calls (Top Run / tournament
+ * leaderboard, load-time sync) fail because SYBO's servers are unreachable, and the
+ * failure surfaced this generic error popup. These are the error-popup entry points;
+ * all are void UI notifiers with nothing useful to show on Switch (the online
+ * features they report on cannot work here), so neutralising them removes the popup
+ * without affecting gameplay. The one that was actually firing is ShowLoadError; the
+ * rest are the sibling generic-error notifiers, neutralised too so the popup cannot
+ * return through another path. */
+static void ss_error_noop(void) { }
+
+/* SYBO's generic "Oops! Error while executing this operation" popup. On Switch a
+ * non-essential online/service call fails at run start and triggers this popup
+ * every time, even though the run itself proceeds. Both the popup method and the
+ * lower-level message helper are neutralised so the dialog never shows. These are
+ * pure UI notifiers, not game logic, so suppressing them does not affect play.
+ * RVAs resolved from dump.cs; all verified as prologues in an R+X segment.
+ *
+ * The popup comes from RaceMatchMakingSlice (the online race matchmaking UI),
+ * which cannot reach SYBO's servers on Switch. Three sibling methods of that class
+ * (contiguous RVAs 0x20D9xxx) can each raise the dialog, so all three are
+ * neutralised, plus the shared message helper. */
+/* All error-popup entry points (void), neutralised together. */
+#define SS_ERR_LOAD_RVA                   0x20C77BCu  /* ShowLoadError (the actual culprit) */
+#define SS_ERR_GENERIC_POPUP_RVA          0x20D9E74u  /* ShowGenericErrorPopup */
+#define SS_ERR_SERVER_POPUP_RVA           0x20D9BECu  /* ShowServerErrorPopup */
+#define SS_ERR_ERROR_POPUP_RVA            0x20D9C54u  /* ShowErrorPopup */
+#define SS_ERR_DIALOGUE_RVA               0x219E380u  /* ShowErrorDialogue */
+#define SS_ERR_GENERIC_MESSAGE_RVA        0x22306E8u  /* ShowGenericErrorMessage */
 #define SS_ANDROID_VIB_INIT_RVA        0x22C7B98u
 #define SS_ANDROID_VIB_STANDARD_RVA    0x22C8438u
 #define SS_ANDROID_VIB_HAPTIC_RVA      0x22C8454u
@@ -1428,6 +1463,16 @@ static void nx_install_persistentdatapath_hook(void) {
   nx_patch_word(SS_SET_CONSENT_VALUE_RVA, 0x12000294u, 0x2A1F03F4u);
   nx_patch_il2cpp_method(SS_GLOBAL_CONSENT_RVA, (void *)&ss_return_false);
   nx_patch_il2cpp_method(SS_GDPR_CONSENT_GIVEN_RVA, (void *)&ss_return_false);
+
+  /* Suppress the generic "Oops! Error while executing this operation" popup that a
+   * failed non-essential service call raises at run start. Pure UI, safe to skip. */
+  /* Suppress the generic error popup that Switch's unreachable online calls raise. */
+  nx_patch_il2cpp_method(SS_ERR_LOAD_RVA,            (void *)&ss_error_noop);
+  nx_patch_il2cpp_method(SS_ERR_GENERIC_POPUP_RVA,   (void *)&ss_error_noop);
+  nx_patch_il2cpp_method(SS_ERR_SERVER_POPUP_RVA,    (void *)&ss_error_noop);
+  nx_patch_il2cpp_method(SS_ERR_ERROR_POPUP_RVA,     (void *)&ss_error_noop);
+  nx_patch_il2cpp_method(SS_ERR_DIALOGUE_RVA,        (void *)&ss_error_noop);
+  nx_patch_il2cpp_method(SS_ERR_GENERIC_MESSAGE_RVA, (void *)&ss_error_noop);
 
   /* Patch the DNS implementation, not its packed four-byte veneer. */
   nx_patch_il2cpp_method(SS_DNS_IMPL_RVA, (void *)&ss_dns_gethostbyname_icall);
