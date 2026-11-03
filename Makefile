@@ -30,6 +30,9 @@ ASFLAGS := $(ARCH)
 LDFLAGS  = -specs=$(DEVKITPRO)/libnx/switch.specs $(ARCH) -Wl,--gc-sections,--wrap=svcCreateThread
 
 # mesa GLES3 + EGL + nouveau, SDL2 for window/HID/audio, zlib.
+# Publish all EGL presentation paths, including guest import tables.
+LDFLAGS += -Wl,--wrap=eglSwapBuffers,--wrap=eglGetProcAddress,--wrap=__libnx_exit
+
 LIBS := -lSDL2 -lGLESv2 -lEGL -lglapi -ldrm_nouveau -lpng -lz -lnx -lm
 
 LIBDIRS := $(PORTLIBS) $(LIBNX)

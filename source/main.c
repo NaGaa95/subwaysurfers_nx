@@ -1,5 +1,6 @@
 /* Subway Surfers 3.66.1 Unity/IL2CPP host for Nintendo Switch. */
 
+#include "saltynx.h"
 #include <stdlib.h>
 #include <malloc.h>
 #include <string.h>
@@ -1444,6 +1445,8 @@ static void nx_install_persistentdatapath_hook(void) {
 }
 
 int main(int argc, char *argv[]) {
+  saltynx_start();
+  atexit(saltynx_stop);
   (void)argc; (void)argv;
   int optimized_assets = 0;
   {
